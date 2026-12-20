@@ -109,6 +109,13 @@ function compress(s, l = LANG){
     return {d:fdate(r.d, l), t:TL(l, r.g === 'f' ? 'Full payment on signing' : r.g === 'd' ? 'Down payment on signing' : r.g === 'k' ? 'On handover (keys)' : 'Deduction at handover'), a:r.a, g:r.g};
   });
 }
+/* buyer's extra costs on top of the price: VAT 5% (new builds), stamp duty 0.5%, title deed 4% for a foreign buyer's first property (5.5% second, reduced Land Registry rate until 05.01.2027), lawyer from £2,000 */
+const TITLE = {a:4, b:5.5, d:'05.01.2027'};
+const costs = (u, price) => {const p = PBY[u.pid]; return [p && p.stage === 'resale' ? null : {k:'VAT', pct:5, w:'before key handover'}, {k:'Stamp duty', pct:0.5, w:'within 21 days of signing the contract'}, {k:'Title deed transfer', pct:TITLE.a, w:'on transfer, at the rate in force on that date'}, {k:'Lawyer', gbp:2000, w:'before signing the contract'}].filter(Boolean).map(c => ({...c, amt:c.pct ? Math.round(price * c.pct / 100) : c.gbp}))};
+const pctL = (v, l = LANG) => {v = String(v).replace('.', l === 'en' ? '.' : ','); return l === 'tr' ? '%' + v : v + '%'};
+const costsNote = (l = LANG) => TL(l, 'Approximate, from the contract price. Title deed: {a}% for a first property, {b}% for a second (reduced rate until {d}); paid at the rate in force on the transfer date.', {a:pctL(TITLE.a, l).replace('%', ''), b:pctL(TITLE.b, l).replace('%', ''), d:TITLE.d});
+function costsHTML(u, price){const cs = costs(u, price), tot = cs.reduce((a, c) => a + c.amt, 0);
+  return '<section class="bcost"><h3>' + t("Buyer's additional costs") + ' <b>≈ ' + money(tot) + '</b></h3>' + cs.map(c => '<div class="bc-r"><div><b>' + esc(t(c.k)) + '</b><small>' + esc(t(c.w)) + '</small></div><em>' + (c.pct ? pctL(c.pct) : esc(t('from {s}', {s:money(c.gbp)}))) + '</em><strong>' + money(c.amt) + '</strong></div>').join('') + '<div class="bc-t"><span>' + t('Price + costs') + '</span><b>' + money(price + tot) + '</b></div><p class="muted">' + esc(costsNote()) + '</p></section>'}
 const extras = (pl, s, l = LANG) => [pl.furn ? TL(l, 'Full furniture included') : '', pl.rgY ? TL(l, '{y}-year rental guarantee {r}% a year', {y:pl.rgY, r:pl.rgR}) : '', pl.ded ? TL(l, '{p}% deducted from instalments at handover', {p:pl.ded}) : '', pl.mng ? TL(l, 'NorthernLAND manages the property for {y} years after keys', {y:pl.mng}) : ''].filter(Boolean);
 function compare(u){
   const rows = plansFor(u).map(pl => ({pl, s:schedule(u, pl)}));
@@ -116,7 +123,7 @@ function compare(u){
   rows.forEach(r => {r.tags = []; if (rows.length > 1 && r.s.benefit === best && best > 0) r.tags.push('Best benefit'); if (rows.length > 1 && r.pl.post && r.pl.post === maxPost && r.s.downA === minDown) r.tags.push('Longest plan')});
   return rows;
 }
-const H = {D, PBY, UBY, TL, money, img, typeL, dirL, unitName, area, handover, tinfo, plansFor, findPlan, campTitle, planName, schedule, compress, extras, compare, fdate, mYF, today, UPD, stageL, keysDate};
+const H = {costs, pctL, costsNote, D, PBY, UBY, TL, money, img, typeL, dirL, unitName, area, handover, tinfo, plansFor, findPlan, campTitle, planName, schedule, compress, extras, compare, fdate, mYF, today, UPD, stageL, keysDate};
 window.NLH = H;
 
 /* ---------- state ---------- */
@@ -286,7 +293,7 @@ function drawUnit(){
     (CAL.sel === 'custom' ? '<div class="custom"><label>' + t('Down payment') + ', %<input type="number" id="c-down" min="0" max="100" value="' + c.down + '"></label><label>' + t('Discount') + ', %<input type="number" id="c-disc" min="0" max="40" step="0.5" value="' + c.disc + '"></label>' + (kd ? '' : '<label>' + t('Instalments (months)') + '<input type="number" id="c-n" min="0" max="120" value="' + c.n + '"></label>') + '<label>' + t('Post-handover %') + '<input type="number" id="c-post" min="0" max="80" value="' + c.post + '"></label><label>' + t('Months after keys') + '<input type="number" id="c-pn" min="0" max="120" value="' + (c.postN || 0) + '"></label></div>' : '') +
     '<div class="res"><div class="kp4"><div><span>' + t('Price after discount') + '</span><b>' + money(s.fin) + '</b>' + (s.fin < s.price ? '<s>' + money(s.price) + '</s>' : '') + '</div><div><span>' + t('Down payment') + ' ' + cur.pl.down + '%</span><b>' + money(s.downA) + '</b></div><div><span>' + (s.monthly ? t('Monthly') + ' × ' + s.n : s.postM ? t('After keys') : t('On handover (keys)')) + '</span><b>' + money(s.monthly || s.postM || s.keysA) + '</b></div><div class="hl"><span>' + t('Your benefit') + '</span><b>' + money(s.benefit) + '</b></div></div>' +
     (extras(cur.pl, s).length || s.rgA ? '<ul class="ex">' + (s.fin < s.price ? '<li>' + t('Saving on price') + ': <b>' + money(s.price - s.fin) + '</b></li>' : '') + (s.dedA ? '<li>' + t('Deduction at handover') + ': <b>' + money(s.dedA) + '</b></li>' : '') + (s.rgA ? '<li>' + t('Rental income {y} yrs', {y:cur.pl.rgY}) + ': <b>' + money(s.rgA) + '</b></li>' : '') + extras(cur.pl, s).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
-    '<div class="tw"><table class="sched"><thead><tr><th>' + t('Date') + '</th><th>' + t('Payment') + '</th><th class="num">' + t('Amount') + '</th></tr></thead><tbody>' + sc.map(r => '<tr class="g' + r.g + '"><td>' + esc(r.d) + '</td><td>' + esc(r.t) + '</td><td class="num">' + money(r.a) + '</td></tr>').join('') + '<tr class="tot"><td></td><td>' + t('Total') + '</td><td class="num">' + money(s.pay) + '</td></tr></tbody></table></div></div>' +
+    '<div class="tw"><table class="sched"><thead><tr><th>' + t('Date') + '</th><th>' + t('Payment') + '</th><th class="num">' + t('Amount') + '</th></tr></thead><tbody>' + sc.map(r => '<tr class="g' + r.g + '"><td>' + esc(r.d) + '</td><td>' + esc(r.t) + '</td><td class="num">' + money(r.a) + '</td></tr>').join('') + '<tr class="tot"><td></td><td>' + t('Total') + '</td><td class="num">' + money(s.pay) + '</td></tr></tbody></table></div></div>' + costsHTML(u, s.fin) +
     '<div class="uact">' + (stOf(u) !== 'a' && !inOffer(u) ? '<span class="stag ' + stOf(u) + '">' + t(stOf(u) === 'r' ? 'Reserved' : 'Sold') + '</span>' : '<button class="btn gold" id="u-add">' + ic('plus') + ' ' + t(inOffer(u) ? 'In offer' : 'Add the unit with this plan') + '</button>') + (inOffer(u) ? '<a class="btn wa" href="#kp" id="u-go">' + ic('wa') + ' ' + t('Go to offer') + '</a>' : '') + '</div>';
   $$('.opt', dlg).forEach(b => b.onclick = () => {CAL.sel = b.dataset.pl; const y = $('.dbody', dlg).scrollTop; drawUnit(); $('.dbody', dlg).scrollTop = y});
   [['#c-down', 'down'], ['#c-disc', 'disc'], ['#c-n', 'n'], ['#c-post', 'post'], ['#c-pn', 'postN']].forEach(([s, k]) => {const e = $(s, dlg); if (e) e.onchange = () => {let v = Math.max(0, +e.value || 0); c[k] = v; if (c.down + c.post > 100) c.post = 100 - c.down; if (c.post && !c.postN) c.postN = 12; const y = $('.dbody', dlg).scrollTop; drawUnit(); $('.dbody', dlg).scrollTop = y}});
@@ -316,6 +323,7 @@ function waText(l = OFFER.lang){
     if (sc.dedA > .5) L.push('• ' + TL(l, 'You pay') + ': *' + money(sc.pay) + '*');
     if (sc.benefit > .5) L.push('🎁 ' + TL(l, 'Your benefit') + ': *' + money(sc.benefit) + '*');
     extras(pl, sc, l).forEach(x => L.push('✓ ' + x));
+    {const cs = costs(u, sc.fin), ct = cs.reduce((a, c) => a + c.amt, 0); L.push(''); L.push('🧾 ' + TL(l, "Buyer's costs") + ' ≈ *' + money(ct) + '*:'); cs.forEach(c => L.push('• ' + TL(l, c.k) + (c.pct ? ' ' + pctL(c.pct, l) : '') + ': ' + money(c.amt) + ' — ' + TL(l, c.w))); L.push(TL(l, 'Price + costs') + ': *' + money(sc.fin + ct) + '*')}
   });
   if (many) {L.push(''); L.push(TL(l, 'Total for the offer') + ': *' + money(total) + '*')}
   if (OFFER.note && OFFER.note.trim()) {L.push(''); L.push('💬 ' + OFFER.note.trim())}

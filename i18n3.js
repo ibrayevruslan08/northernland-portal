@@ -104,5 +104,18 @@ window.NLT3 = {
 'Enter the full phone number with the country code.':['Укажите телефон полностью, с кодом страны.','Telefonu ülke koduyla tam yazın.','Podaj pełny numer z kodem kraju.','Geben Sie die volle Nummer mit Landesvorwahl ein.'],
 'Fill in your name and agency.':['Заполните имя и агентство.','Adınızı ve acentenizi yazın.','Wpisz imię i agencję.','Name und Agentur ausfüllen.'],
 'Your session has expired. Please sign in again.':['Сессия устарела. Войдите ещё раз.','Oturumunuz sona erdi. Lütfen tekrar giriş yapın.','Sesja wygasła. Zaloguj się ponownie.','Die Sitzung ist abgelaufen. Bitte erneut anmelden.'],
-'Wrong administrator password.':['Неверный пароль администратора.','Yönetici şifresi yanlış.','Błędne hasło administratora.','Falsches Admin-Passwort.']
+'Wrong administrator password.':['Неверный пароль администратора.','Yönetici şifresi yanlış.','Błędne hasło administratora.','Falsches Admin-Passwort.'],
+"Buyer's additional costs":["Дополнительные расходы покупателя", "Alıcının ek masrafları", "Dodatkowe koszty kupującego", "Zusätzliche Kosten des Käufers"],
+"VAT":["НДС (VAT)", "KDV", "VAT", "MwSt. (VAT)"],
+"Stamp duty":["Гербовый сбор (stamp duty)", "Damga (pul) vergisi", "Opłata skarbowa (stamp duty)", "Stempelsteuer"],
+"Title deed transfer":["Переоформление титула (title deed)", "Tapu devri", "Przeniesienie tytułu własności", "Umschreibung des Title Deed"],
+"Lawyer":["Юрист", "Avukat", "Prawnik", "Anwalt"],
+"before key handover":["до передачи ключей", "anahtar tesliminden önce", "przed przekazaniem kluczy", "vor der Schlüsselübergabe"],
+"within 21 days of signing the contract":["в течение 21 дня после подписания договора", "sözleşme imzasından sonra 21 gün içinde", "w ciągu 21 dni od podpisania umowy", "innerhalb von 21 Tagen nach Vertragsunterzeichnung"],
+"on transfer, at the rate in force on that date":["при переоформлении, по ставке на эту дату", "devirde, o tarihteki oranla", "przy przeniesieniu, według stawki z tego dnia", "bei der Umschreibung, zum dann geltenden Satz"],
+"before signing the contract":["до подписания договора", "sözleşme imzalanmadan önce", "przed podpisaniem umowy", "vor der Vertragsunterzeichnung"],
+"from {s}":["от {s}", "{s}'dan başlayan", "od {s}", "ab {s}"],
+"Price + costs":["Цена + расходы", "Fiyat + masraflar", "Cena + koszty", "Preis + Kosten"],
+"Buyer's costs":["Расходы покупателя", "Alıcı masrafları", "Koszty kupującego", "Kosten des Käufers"],
+"Approximate, from the contract price. Title deed: {a}% for a first property, {b}% for a second (reduced rate until {d}); paid at the rate in force on the transfer date.":["Ориентировочно, от цены по договору. Титул: {a}% за первую недвижимость, {b}% за вторую (сниженная ставка до {d}); платится по ставке на дату переоформления.", "Yaklaşık, sözleşme bedelinden. Tapu: ilk gayrimenkulde %{a}, ikincide %{b} ({d} tarihine kadar indirimli oran); devir tarihindeki oranla ödenir.", "Szacunkowo, od ceny z umowy. Tytuł własności: {a}% za pierwszą nieruchomość, {b}% za drugą (obniżona stawka do {d}); płatny według stawki z dnia przeniesienia.", "Ungefähr, vom Vertragspreis. Title Deed: {a} % für die erste, {b} % für die zweite Immobilie (ermäßigter Satz bis {d}); zahlbar zum Satz am Tag der Umschreibung."]
 };
