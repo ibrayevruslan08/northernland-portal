@@ -171,7 +171,17 @@ async function pages(OFFER, AGENT, H){
       const notes = [TL('Prices as of {d}, subject to availability at reservation.', {d:upd}), TL('Dates are indicative and follow the signing date.'), pl.rgY ? TL('Rental income is paid annually at the end of each year.') + ' ' + D.rgTerms[l] : pl.mng ? D.rgTerms[l] : '', pl.id === 'custom' ? TL('Custom plans and discounts need the developer\'s approval.') : ''].filter(Boolean);
       const nh = notes.length * 40 + 44, nb = HH - 76 - nh;
       const gap = nb - 24 - (y + 20);
-      if (gap > 240) {const gk = p.gallery.filter(k => im[k])[2] || p.hero; cover(ctx, im[gk], M, y + 20, W - 2 * M, Math.min(gap, 620), 18, .5)}
+      const cs = H.costs(u, s.fin), csT = cs.reduce((a, c) => a + c.amt, 0), csH = 172 + cs.length * 46;
+      if (gap > csH) {
+        const by = y + 20; box(ctx, M, by, W - 2 * M, csH, 18, C.ivory);
+        text(ctx, TL("Buyer's additional costs").toUpperCase(), M + 28, by + 44, {s:15, w:800, c:C.brass3});
+        text(ctx, '≈ ' + money(csT), W - M - 28, by + 46, {a:'right', s:30, w:700, f:SERIF, c:C.ink});
+        let cy = by + 92;
+        cs.forEach(c => {text(ctx, TL(c.k), M + 28, cy, {s:19, w:700, c:C.ink, max:360}); text(ctx, TL(c.w), M + 400, cy, {s:16, w:500, c:C.mute, max:400}); text(ctx, c.pct ? H.pctL(c.pct, l) : TL('from {s}', {s:money(c.gbp)}), W - M - 200, cy, {a:'right', s:18, w:700, c:C.mute}); text(ctx, money(c.amt), W - M - 28, cy, {a:'right', s:20, w:800, c:C.ink}); cy += 46});
+        text(ctx, TL('Price + costs'), M + 28, cy + 4, {s:19, w:800, c:C.ink}); text(ctx, money(s.fin + csT), W - M - 28, cy + 6, {a:'right', s:28, w:700, f:SERIF, c:C.ink});
+        wrap(ctx, H.costsNote(l), M + 28, cy + 38, W - 2 * M - 56, 20, {s:14, w:500, c:C.mute, lines:2});
+        const rest = gap - csH - 24; if (rest > 240) {const gk = p.gallery.filter(k => im[k])[2] || p.hero; cover(ctx, im[gk], M, by + csH + 24, W - 2 * M, Math.min(rest, 620), 18, .5)}
+      } else if (gap > 240) {const gk = p.gallery.filter(k => im[k])[2] || p.hero; cover(ctx, im[gk], M, y + 20, W - 2 * M, Math.min(gap, 620), 18, .5)}
       let ny = Math.max(y + 40, nb + 50);
       box(ctx, M, ny - 50, W - 2 * M, nh, 16, C.ivory);
       notes.forEach(n => ny = wrap(ctx, '•  ' + n, M + 26, ny, W - 2 * M - 52, 28, {s:18, w:500, c:C.mute, lines:2}) + 8);
