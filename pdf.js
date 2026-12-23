@@ -4,23 +4,24 @@ const W = 1240, HH = 1754, M = 84;
 const C = {teal:'#033536', teal2:'#0c4b4c', brass:'#b8925a', brass2:'#dcc08f', brass3:'#8e6a33', ivory:'#f5f1e8', paper:'#ffffff', ink:'#14201f', mute:'#5d6967', line:'#e3ddd0', wa:'#1fa855'};
 const SERIF = '"Cormorant Garamond", Georgia, serif', SANS = 'Manrope, "Segoe UI", Arial, sans-serif';
 const IMG = {};
+let FX = null; /* currency of the KP (fx.js); null when the offer is in pounds */
 const load = src => IMG[src] || (IMG[src] = new Promise(res => {const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src}));
 let fontsReady = null;
 const fonts = () => fontsReady || (fontsReady = (async () => {
   if (!document.fonts || !document.fonts.load) return;
-  const probe = 'AaŞşİıĞğ Яя Жж £0';
+  const probe = 'AaŞşİıĞğ Яя Жж £€$₺₸0';
   try {await Promise.race([Promise.all(['500 40px "Cormorant Garamond"', '600 40px "Cormorant Garamond"', '700 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '400 20px Manrope', '500 20px Manrope', '600 20px Manrope', '700 20px Manrope', '800 20px Manrope'].map(f => document.fonts.load(f, probe))), new Promise(r => setTimeout(r, 4000))])} catch (e) {}
 })());
 const font = (ctx, w, s, fam = SANS, it = '') => ctx.font = it + w + ' ' + s + 'px ' + fam;
 function text(ctx, s, x, y, o = {}){
   ctx.save(); font(ctx, o.w || 400, o.s || 24, o.f || SANS, o.i ? 'italic ' : ''); ctx.fillStyle = o.c || C.ink; ctx.textAlign = o.a || 'left'; ctx.textBaseline = 'alphabetic';
-  s = String(s ?? '');
+  s = String(s ?? ''); if (FX && !o.raw) s = FX.lt(s);
   if (o.max) {let sz = o.s || 24; while (ctx.measureText(s).width > o.max && sz > (o.min || 12)) {sz -= 1; font(ctx, o.w || 400, sz, o.f || SANS, o.i ? 'italic ' : '')} if (ctx.measureText(s).width > o.max) {while (s.length > 1 && ctx.measureText(s + '…').width > o.max) s = s.slice(0, -1); s += '…'}}
   ctx.fillText(s, x, y); const w = ctx.measureText(s).width; ctx.restore(); return w;
 }
 function wrap(ctx, s, x, y, maxW, lh, o = {}){
   ctx.save(); font(ctx, o.w || 400, o.s || 24, o.f || SANS, o.i ? 'italic ' : ''); ctx.fillStyle = o.c || C.ink;
-  const lines = []; String(s ?? '').split('\n').forEach(par => {let cur = ''; par.split(/\s+/).forEach(wd => {const tt = cur ? cur + ' ' + wd : wd; if (ctx.measureText(tt).width > maxW && cur) {lines.push(cur); cur = wd} else cur = tt}); lines.push(cur)});
+  const lines = []; (FX && !o.raw ? FX.lt(String(s ?? '')) : String(s ?? '')).split('\n').forEach(par => {let cur = ''; par.split(FX ? FX.sp : /\s+/).forEach(wd => {const tt = cur ? cur + ' ' + wd : wd; if (ctx.measureText(tt).width > maxW && cur) {lines.push(cur); cur = wd} else cur = tt}); lines.push(cur)});
   const ml = o.lines || 99, out = lines.slice(0, ml); if (lines.length > ml) out[ml - 1] = out[ml - 1].replace(/\s*\S*$/, '') + '…';
   out.forEach((l, i) => ctx.fillText(l, x, y + i * lh)); ctx.restore(); return y + out.length * lh;
 }
@@ -44,8 +45,8 @@ function button(ctx, links, pg, s, x, y, url, o = {}){
 function strike(ctx, s, x, y, o){const w = text(ctx, s, x, y, o); ctx.save(); ctx.fillStyle = o.c; const x0 = o.a === 'right' ? x - w : x; ctx.fillRect(x0, y - (o.s || 24) * .32, w, 2); ctx.restore()}
 
 async function pages(OFFER, AGENT, H){
-  await fonts();
-  const l = OFFER.lang || 'ru', TL = (k, v) => H.TL(l, k, v), money = H.money, sec = OFFER.sec || {};
+  await fonts(); FX = window.KPFX ? window.KPFX.pdf(OFFER) : null;
+  const l = OFFER.lang || 'ru', TL = (k, v) => H.TL(l, k, v), money = v => FX ? FX.lt(H.money(v)) : H.money(v), sec = OFFER.sec || {};
   const items = OFFER.items.map(it => {const u = H.UBY[it.id]; if (!u) return null; const pl = H.findPlan(u, it.pl.id, it.pl); return {u, p:H.PBY[u.pid], pl, s:H.schedule(u, pl), ti:H.tinfo(u)}}).filter(Boolean);
   if (!items.length) return {canvases:[], links:[]};
   const keys = new Set(['logo-w', 'logo-d', 'map-cyprus']);
@@ -81,7 +82,8 @@ async function pages(OFFER, AGENT, H){
       y += 124;
     });
     if (items.length > show.length) text(ctx, TL('and {n} more', {n:items.length - show.length}), M, y + 30, {s:22, w:600, c:'#a9c0bd'});
-    text(ctx, dateS + (AGENT.name ? '  ·  ' + AGENT.name + (AGENT.agency ? ', ' + AGENT.agency : '') : ''), M, HH - 64, {s:20, w:500, c:'#8fa9a6', max:W - 2 * M - 320});
+    if (FX && items.length < 4) text(ctx, FX.cover(H.money(items.reduce((a, i) => a + i.s.pay, 0)), items.length > 1), M, HH - 104, {s:18, w:500, c:'#a9c0bd', max:W - 2 * M, raw:1});
+    text(ctx, dateS + (AGENT.name ? '  ·  ' + AGENT.name + (AGENT.agency ? ', ' + AGENT.agency : '') : '') + (FX && items.length > 3 ? '  ·  ' + FX.rate : ''), M, HH - 64, {s:20, w:500, c:'#8fa9a6', max:W - 2 * M - 320});
     text(ctx, D.web, W - M, HH - 64, {a:'right', s:20, w:700, c:C.brass2}); links.push({pg, x:W - M - 300, y:HH - 94, w:300, h:44, url:'https://' + D.web});
   }
 
@@ -101,7 +103,8 @@ async function pages(OFFER, AGENT, H){
       ctx.save(); font(ctx, 700, 58, SERIF); const pw = Math.max(ctx.measureText(money(s.pay)).width, 240) + 70; ctx.restore();
       const by = 792 - 26 - bh;
       box(ctx, M + 26, by, pw, bh, 16, 'rgba(3,53,54,.93)');
-      text(ctx, TL('Price') + (pl.disc ? ' · −' + pl.disc + '%' : ''), M + 61, by + 36, {s:17, w:800, c:C.brass2});
+      const pn = text(ctx, TL('Price') + (pl.disc ? ' · −' + pl.disc + '%' : ''), M + 61, by + 36, {s:17, w:800, c:C.brass2});
+      if (FX) text(ctx, H.money(s.pay), M + 26 + pw - 35, by + 36, {a:'right', s:17, w:700, c:'#cfe0dd', max:pw - 82 - pn, raw:1});
       text(ctx, money(s.pay), M + 61, by + 92, {s:58, w:700, f:SERIF, c:'#fff'});
       if (has) text(ctx, TL('instead of') + ' ' + money(s.price), M + 61, by + 124, {s:18, w:500, c:'#a9c0bd'});
       // specs
@@ -251,7 +254,7 @@ async function pages(OFFER, AGENT, H){
     const p0 = items[0].p; cover(ctx, im[p0.gallery[1]] || im[p0.hero], 0, 0, W, 720, 0, .5);
     const g = ctx.createLinearGradient(0, 380, 0, 720); g.addColorStop(0, 'rgba(3,53,54,0)'); g.addColorStop(1, C.teal); ctx.fillStyle = g; ctx.fillRect(0, 380, W, 342);
     let y = 780;
-    if (OFFER.note && OFFER.note.trim()) {y = wrap(ctx, '“' + OFFER.note.trim() + '”', M, y + 30, W - 2 * M, 52, {s:42, w:500, f:SERIF, i:1, c:'#fff', lines:4}) + 10; if (AGENT.name) text(ctx, '— ' + AGENT.name, M, y + 10, {s:22, w:700, c:C.brass2}); y += 60}
+    if (OFFER.note && OFFER.note.trim()) {y = wrap(ctx, '“' + OFFER.note.trim() + '”', M, y + 30, W - 2 * M, 52, {s:42, w:500, f:SERIF, i:1, c:'#fff', lines:4, raw:1}) + 10; if (AGENT.name) text(ctx, '— ' + AGENT.name, M, y + 10, {s:22, w:700, c:C.brass2}); y += 60}
     else {text(ctx, TL('Thank you for your interest'), M, y + 60, {s:64, w:600, f:SERIF, c:'#fff', max:W - 2 * M}); y += 110}
     ctx.fillStyle = 'rgba(220,192,143,.5)'; ctx.fillRect(M, y, W - 2 * M, 2); y += 64;
     const colW = (W - 2 * M - 60) / 2;
@@ -266,11 +269,12 @@ async function pages(OFFER, AGENT, H){
     text(ctx, D.web, cx, yc, {s:22, w:700, c:C.brass2}); links.push({pg, x:cx, y:yc - 28, w:400, h:38, url:'https://' + D.web}); yc += 44;
     if (D.wa) {button(ctx, links, pg, TL('Ask on WhatsApp'), cx, yc - 10, 'https://wa.me/' + D.wa, {bg:C.wa, c:'#fff'}); yc += 82}
     wrap(ctx, D.office[l], cx, yc, colW, 28, {s:17, w:500, c:'#8fa9a6', lines:5});
+    if (FX) wrap(ctx, FX.note, M, HH - 228, W - 2 * M, 25, {s:17, w:500, c:'#a9c0bd', lines:2, raw:1});
     text(ctx, TL('Building in Northern Cyprus since 2003'), W / 2, HH - 150, {a:'center', s:20, w:600, c:'#a9c0bd'});
     const lw = 46 * (im['logo-w'] ? im['logo-w'].width / im['logo-w'].height : 8.86); logo(ctx, W / 2 - lw / 2, HH - 120, 46);
   }
 
-  out.forEach((cv, i) => {if (i === 0 || i === out.length - 1) return; const ctx = cv.getContext('2d'); text(ctx, (i + 1) + ' / ' + out.length, W - M, HH - 30, {a:'right', s:15, w:700, c:C.mute}); text(ctx, TL('Commercial offer') + ' · ' + dateS + (OFFER.client ? ' · ' + OFFER.client : ''), M, HH - 30, {s:15, w:500, c:C.mute, max:800})});
+  out.forEach((cv, i) => {if (i === 0 || i === out.length - 1) return; const ctx = cv.getContext('2d'); text(ctx, (i + 1) + ' / ' + out.length, W - M, HH - 30, {a:'right', s:15, w:700, c:C.mute}); const fw = text(ctx, TL('Commercial offer') + ' · ' + dateS + (OFFER.client ? ' · ' + OFFER.client : ''), M, HH - 30, {s:15, w:500, c:C.mute, max:800}); if (FX) text(ctx, '· ' + FX.rate, M + fw + 6, HH - 30, {s:15, w:500, c:C.mute, raw:1})});
   return {canvases:out, links};
 }
 
