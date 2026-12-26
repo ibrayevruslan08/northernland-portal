@@ -1,4 +1,6 @@
-/* NorthernLAND commercial offer: A4 pages drawn on canvas, written into a PDF without libraries. */
+/* NorthernLAND commercial offer: A4 pages drawn on canvas, written into a PDF without libraries.
+   PDFK.make(offer, agent, H) → {blob, pages, thumbs}. offer.show: the sections; offer.brand 'agent': the agency's logo, the developer is not named.
+   agent: whose contacts go to the client, null for the developer's only. H: the portal's functions (app.js). */
 {
 const W = 1240, HH = 1754, M = 84;
 const C = {teal:'#033536', teal2:'#0c4b4c', brass:'#b8925a', brass2:'#dcc08f', brass3:'#8e6a33', ivory:'#f5f1e8', paper:'#ffffff', ink:'#14201f', mute:'#5d6967', line:'#e3ddd0', wa:'#1fa855'};
@@ -44,16 +46,28 @@ function button(ctx, links, pg, s, x, y, url, o = {}){
 }
 function strike(ctx, s, x, y, o){const w = text(ctx, s, x, y, o); ctx.save(); ctx.fillStyle = o.c; const x0 = o.a === 'right' ? x - w : x; ctx.fillRect(x0, y - (o.s || 24) * .32, w, 2); ctx.restore()}
 
-async function pages(OFFER, AGENT, H){
-  await fonts(); FX = window.KPFX ? window.KPFX.pdf(OFFER) : null;
-  const l = OFFER.lang || 'ru', TL = (k, v) => H.TL(l, k, v), money = v => FX ? FX.lt(H.money(v)) : H.money(v), sec = OFFER.sec || {};
-  const items = OFFER.items.map(it => {const u = H.UBY[it.id]; if (!u) return null; const pl = H.findPlan(u, it.pl.id, it.pl); return {u, p:H.PBY[u.pid], pl, s:H.schedule(u, pl), ti:H.tinfo(u)}}).filter(Boolean);
+async function pages(OFFER, ME, H){
+  const l = OFFER.lang || 'ru', wl = OFFER.brand === 'agent', own = s => wl ? H.noName(s, l) : s, sec = OFFER.show || {};
+  const TL = (k, v) => own(H.TL(l, k, v)), money = v => FX ? FX.lt(H.money(v)) : H.money(v);
+  const AGENT = ME ? {name:[ME.fn, ME.ln].filter(Boolean).join(' '), agency:ME.agency || '', phone:ME.phone || ''} : {};
+  /* the project as the client sees it */
+  const PR = {}, proj = id => PR[id] || (PR[id] = (p => wl ? {...p, name:own(p.name), lead:{[l]:own(p.lead[l])}, desc:{[l]:own(p.desc[l])}, facts:p.facts.map(f => ({[l]:own(f[l])})), tour:''} : p)(H.PBY[id]));
+  const items = OFFER.items.map(it => {const u = H.UBY[it.key]; if (!u) return null; const pl = H.findPlan(u, it.plan.id, it.plan); return {u, p:proj(u.pid), pl, s:H.schedule(u, pl), ti:H.tinfo(u)}}).filter(Boolean);
   if (!items.length) return {canvases:[], links:[]};
   const keys = new Set(['logo-w', 'logo-d', 'map-cyprus']);
   items.forEach(({p, ti}) => {keys.add(p.hero); p.gallery.slice(0, 4).forEach(k => keys.add(k)); (ti.ints || []).forEach(k => keys.add(k)); if (ti.plan) keys.add(ti.plan); if (p.site) keys.add(p.site)});
   const src = k => k === 'logo-w' ? 'img/nl-logo-white.png' : k === 'logo-d' ? 'img/nl-logo-dark.png' : H.img(k);
-  const im = {}; await Promise.all([...keys].map(async k => im[k] = await load(src(k))));
-  const logo = (ctx, x, y, h, dark) => {const g = im[dark ? 'logo-d' : 'logo-w']; if (g) ctx.drawImage(g, x, y, h * g.width / g.height, h); else text(ctx, 'NorthernLAND', x, y + h, {s:h, w:700, f:SERIF, c:dark ? C.teal : '#fff'})};
+  const im = {}; let mark = null;
+  await Promise.all([fonts(), ...[...keys].map(async k => im[k] = await load(src(k))), wl && ME && ME.logo ? load(ME.logo).then(i => mark = i) : 0]);
+  FX = window.KPFX ? window.KPFX.pdf(OFFER) : null;
+  /* the agency's logo stands on a white plate on dark pages; without a logo its name is written */
+  const agency = (ctx, x, y, h, dark) => {
+    if (!mark) return text(ctx, ME ? ME.agency : '', x, y + h * .86, {s:h, w:700, f:SERIF, c:dark ? C.teal : '#fff', max:560, min:18});
+    const bh = dark ? h * 1.7 : h * 2.1, k = Math.min(bh / mark.height, bh * 4.4 / mark.width), w = mark.width * k, ih = mark.height * k, cy = y + h / 2;
+    if (dark) {ctx.drawImage(mark, x, cy - ih / 2, w, ih); return w}
+    box(ctx, x, cy - bh / 2 - 12, w + 40, bh + 24, 14, '#fff'); ctx.drawImage(mark, x + 20, cy - ih / 2, w, ih); return w + 40;
+  };
+  const logo = (ctx, x, y, h, dark) => {if (wl) return agency(ctx, x, y, h, dark); const g = im[dark ? 'logo-d' : 'logo-w']; if (g) ctx.drawImage(g, x, y, h * g.width / g.height, h); else text(ctx, 'NorthernLAND', x, y + h, {s:h, w:700, f:SERIF, c:dark ? C.teal : '#fff'})};
   const out = [], links = [], D = H.D.company, dateS = H.fdate(H.today(), l), upd = H.fdate(H.UPD, l);
   const projs = [...new Set(items.map(i => i.p))];
   const header = (ctx, right) => {logo(ctx, M, 54, 30, 1); text(ctx, right, W - M, 80, {a:'right', s:18, w:700, c:C.mute, max:620}); ctx.fillStyle = C.brass; ctx.fillRect(M, 116, W - 2 * M, 2)};
@@ -84,7 +98,7 @@ async function pages(OFFER, AGENT, H){
     if (items.length > show.length) text(ctx, TL('and {n} more', {n:items.length - show.length}), M, y + 30, {s:22, w:600, c:'#a9c0bd'});
     if (FX && items.length < 4) text(ctx, FX.cover(H.money(items.reduce((a, i) => a + i.s.pay, 0)), items.length > 1), M, HH - 104, {s:18, w:500, c:'#a9c0bd', max:W - 2 * M, raw:1});
     text(ctx, dateS + (AGENT.name ? '  ·  ' + AGENT.name + (AGENT.agency ? ', ' + AGENT.agency : '') : '') + (FX && items.length > 3 ? '  ·  ' + FX.rate : ''), M, HH - 64, {s:20, w:500, c:'#8fa9a6', max:W - 2 * M - 320});
-    text(ctx, D.web, W - M, HH - 64, {a:'right', s:20, w:700, c:C.brass2}); links.push({pg, x:W - M - 300, y:HH - 94, w:300, h:44, url:'https://' + D.web});
+    if (!wl) {text(ctx, D.web, W - M, HH - 64, {a:'right', s:20, w:700, c:C.brass2}); links.push({pg, x:W - M - 300, y:HH - 94, w:300, h:44, url:'https://' + D.web})}
   }
 
   for (const {p, u, pl, s, ti} of items) {
@@ -96,7 +110,7 @@ async function pages(OFFER, AGENT, H){
       kicker(ctx, p.name + ' · ' + p.place[l], M, 178);
       text(ctx, H.typeL(u, l), M, 250, {s:66, w:600, f:SERIF, max:W - 2 * M - 300, min:40});
       text(ctx, H.unitName(u, l), M, 292, {s:22, w:600, c:C.mute, max:W - 2 * M});
-      const hero = (ti.ints || []).find(k => im[k]) && sec.ints ? ti.ints[0] : p.gallery[0];
+      const hero = (ti.ints || []).find(k => im[k]) && sec.real ? ti.ints[0] : p.gallery[0];
       cover(ctx, im[hero] || im[p.hero], M, 322, W - 2 * M, 470, 20, .5);
       // price tag
       const has = s.pay < s.price, bh = has ? 138 : 112;
@@ -114,9 +128,9 @@ async function pages(OFFER, AGENT, H){
       sp.forEach((x, i) => {const cx = M + (i % cols) * (bw + gw), cy = y + Math.floor(i / cols) * (bhh + gw); box(ctx, cx, cy, bw, bhh, 14, C.ivory); text(ctx, x[0], cx + 20, cy + 34, {s:16, w:700, c:C.mute, max:bw - 36}); text(ctx, x[1], cx + 20, cy + 74, {s:26, w:700, max:bw - 36, min:15})});
       y += Math.ceil(sp.length / cols) * (bhh + gw) + 12;
       y = wrap(ctx, p.desc[l], M, y + 26, W - 2 * M, 33, {s:21, w:500, c:C.ink, lines:4}) + 6;
-      const avail = HH - 96 - y, ints = sec.ints ? (ti.ints || []).filter(k => im[k] && k !== hero).slice(0, 2) : [];
+      const avail = HH - 96 - y, ints = sec.real ? (ti.ints || []).filter(k => im[k] && k !== hero).slice(0, 2) : [];
       if (avail > 220) {
-        if (sec.plan && ti.plan && im[ti.plan]) {
+        if (sec.plans && ti.plan && im[ti.plan]) {
           const pwid = ints.length ? Math.round((W - 2 * M) * .6) : W - 2 * M;
           kicker(ctx, TL('Floor plan'), M, y + 22);
           box(ctx, M, y + 40, pwid, avail - 40, 16, '#fff', C.line); contain(ctx, im[ti.plan], M + 16, y + 56, pwid - 32, avail - 72);
@@ -126,19 +140,19 @@ async function pages(OFFER, AGENT, H){
           if (ks.length) {kicker(ctx, TL(ints.length ? 'Interior design concept' : 'Gallery'), M, y + 22); const iw = (W - 2 * M - 14 * (ks.length - 1)) / ks.length; ks.forEach((k, i) => cover(ctx, im[k], M + i * (iw + 14), y + 40, iw, avail - 40, 16))}
         }
       }
-      if (ints.length || (ti.plan && sec.plan)) text(ctx, TL('Renders show the design concept; finishes may differ.'), W - M, HH - 60, {a:'right', s:15, w:500, c:C.mute});
+      if (ints.length || (ti.plan && sec.plans)) text(ctx, TL('Renders show the design concept; finishes may differ.'), W - M, HH - 60, {a:'right', s:15, w:500, c:C.mute});
     }
 
     /* offer & payment page */
-    if (sec.sched) {
+    if (sec.schedule) {
       const [c, ctx] = page(); out.push(c);
       header(ctx, right);
       kicker(ctx, TL('Your offer'), M, 178);
-      text(ctx, H.campTitle(pl, l), M, 246, {s:60, w:600, f:SERIF, max:W - 2 * M, min:36});
+      text(ctx, own(H.campTitle(pl, l)), M, 246, {s:60, w:600, f:SERIF, max:W - 2 * M, min:36});
       let y = wrap(ctx, H.planName(pl, l), M, 290, W - 2 * M, 30, {s:21, w:600, c:C.mute, lines:2}) + 10;
       // benefit panel
-      const ex = H.extras(pl, s, l), lines = [s.fin < s.price ? [TL('Saving on price') + ' (−' + pl.disc + '%)', money(s.price - s.fin)] : null, s.dedA ? [TL('Deduction at handover'), money(s.dedA)] : null, s.rgA ? [TL('Rental income {y} yrs', {y:pl.rgY}) + ' · ' + pl.rgR + '%', money(s.rgA)] : null].filter(Boolean);
-      const other = ex.filter(x => !/%/.test(x) || /NorthernLAND/.test(x));
+      const ex = H.extras(pl, s, l).map(own), lines = [s.fin < s.price ? [TL('Saving on price') + ' (−' + pl.disc + '%)', money(s.price - s.fin)] : null, s.dedA ? [TL('Deduction at handover'), money(s.dedA)] : null, s.rgA ? [TL('Rental income {y} yrs', {y:pl.rgY}) + ' · ' + pl.rgR + '%', money(s.rgA)] : null].filter(Boolean);
+      const other = ex.filter(x => !/%/.test(x));
       const ph = Math.max(220, 70 + (lines.length + other.length) * 42);
       box(ctx, M, y, W - 2 * M, ph, 22, C.teal);
       text(ctx, TL('Your benefit'), M + 40, y + 62, {s:20, w:800, c:C.brass2});
@@ -175,7 +189,7 @@ async function pages(OFFER, AGENT, H){
       const nh = notes.length * 40 + 44, nb = HH - 76 - nh;
       const gap = nb - 24 - (y + 20);
       const cs = H.costs(u, s.fin), csT = cs.reduce((a, c) => a + c.amt, 0), csH = 172 + cs.length * 46;
-      if (gap > csH) {
+      if (sec.extras && gap > csH) {
         const by = y + 20; box(ctx, M, by, W - 2 * M, csH, 18, C.ivory);
         text(ctx, TL("Buyer's additional costs").toUpperCase(), M + 28, by + 44, {s:15, w:800, c:C.brass3});
         text(ctx, '≈ ' + money(csT), W - M - 28, by + 46, {a:'right', s:30, w:700, f:SERIF, c:C.ink});
@@ -221,7 +235,7 @@ async function pages(OFFER, AGENT, H){
   }
 
   /* project pages */
-  if (sec.about) for (const p of projs) {
+  if (sec.project) for (const p of projs) {
     const [c, ctx] = page(); const pg = out.length; out.push(c);
     header(ctx, p.name + ' · ' + TL('About the project'));
     kicker(ctx, p.place[l], M, 178);
@@ -245,7 +259,7 @@ async function pages(OFFER, AGENT, H){
     yr += 56;
     if (yr < HH - 120) button(ctx, links, pg, TL('Open in Google Maps'), rx, yr - 10, p.maps, {bg:C.teal, c:'#fff'});
     const my = Math.max(yl, yr + 70) + 10, mh = HH - 90 - my;
-    if (mh > 200) {const mk = p.site && im[p.site] ? p.site : 'map-cyprus'; box(ctx, M, my, W - 2 * M, mh, 18, '#fff', C.line); ctx.save(); rr(ctx, M, my, W - 2 * M, mh, 18); ctx.clip(); contain(ctx, im[mk], M + 6, my + 6, W - 2 * M - 12, mh - 12); ctx.restore()}
+    if (mh > 200) {const mk = p.site && im[p.site] ? p.site : wl ? p.gallery.filter(k => im[k])[3] || p.hero : 'map-cyprus'; /* the map names the developer's projects */ box(ctx, M, my, W - 2 * M, mh, 18, '#fff', C.line); ctx.save(); rr(ctx, M, my, W - 2 * M, mh, 18); ctx.clip(); contain(ctx, im[mk], M + 6, my + 6, W - 2 * M - 12, mh - 12); ctx.restore()}
   }
 
   /* closing */
@@ -258,20 +272,26 @@ async function pages(OFFER, AGENT, H){
     else {text(ctx, TL('Thank you for your interest'), M, y + 60, {s:64, w:600, f:SERIF, c:'#fff', max:W - 2 * M}); y += 110}
     ctx.fillStyle = 'rgba(220,192,143,.5)'; ctx.fillRect(M, y, W - 2 * M, 2); y += 64;
     const colW = (W - 2 * M - 60) / 2;
-    let ya = y; kicker(ctx, TL('Your agent'), M, ya, C.brass2); ya += 58;
-    if (AGENT.name) {text(ctx, AGENT.name, M, ya, {s:44, w:600, f:SERIF, c:'#fff', max:colW}); ya += 44}
-    if (AGENT.agency) {text(ctx, AGENT.agency, M, ya, {s:21, w:500, c:'#a9c0bd', max:colW}); ya += 40}
-    if (AGENT.phone) {text(ctx, AGENT.phone, M, ya + 8, {s:26, w:700, c:'#fff', max:colW}); ya += 36; const ph = AGENT.phone.replace(/\D/g, ''); if (ph) button(ctx, links, pg, TL('Message on WhatsApp'), M, ya + 6, 'https://wa.me/' + ph, {bg:C.wa, c:'#fff'})}
-    const cx = M + colW + 60; let yc = y;
-    kicker(ctx, TL('Developer'), cx, yc, C.brass2); yc += 58;
-    text(ctx, D.name, cx, yc, {s:24, w:700, c:'#fff', max:colW}); yc += 46;
-    D.phones.forEach(ph => {text(ctx, ph, cx, yc, {s:24, w:700, c:'#fff'}); links.push({pg, x:cx, y:yc - 30, w:320, h:40, url:'tel:' + ph.replace(/\s/g, '')}); yc += 40});
-    text(ctx, D.web, cx, yc, {s:22, w:700, c:C.brass2}); links.push({pg, x:cx, y:yc - 28, w:400, h:38, url:'https://' + D.web}); yc += 44;
-    if (D.wa) {button(ctx, links, pg, TL('Ask on WhatsApp'), cx, yc - 10, 'https://wa.me/' + D.wa, {bg:C.wa, c:'#fff'}); yc += 82}
-    wrap(ctx, D.office[l], cx, yc, colW, 28, {s:17, w:500, c:'#8fa9a6', lines:5});
+    if (ME) {
+      let ya = y; kicker(ctx, TL('Your agent'), M, ya, C.brass2); ya += 58;
+      if (AGENT.name) {text(ctx, AGENT.name, M, ya, {s:44, w:600, f:SERIF, c:'#fff', max:colW}); ya += 44}
+      if (AGENT.agency) {text(ctx, AGENT.agency, M, ya, {s:21, w:500, c:'#a9c0bd', max:colW}); ya += 40}
+      if (AGENT.phone) {text(ctx, AGENT.phone, M, ya + 8, {s:26, w:700, c:'#fff', max:colW}); ya += 36; const ph = AGENT.phone.replace(/\D/g, ''); if (ph) {button(ctx, links, pg, TL('Message on WhatsApp'), M, ya + 6, 'https://wa.me/' + ph, {bg:C.wa, c:'#fff'}); ya += 102}}
+      if (ME.email) {text(ctx, ME.email, M, ya, {s:21, w:600, c:C.brass2, max:colW}); links.push({pg, x:M, y:ya - 28, w:colW, h:38, url:'mailto:' + ME.email})}
+    }
+    if (!wl) {
+      const cx = ME ? M + colW + 60 : M; let yc = y;
+      kicker(ctx, TL('Developer'), cx, yc, C.brass2); yc += 58;
+      text(ctx, D.name, cx, yc, {s:24, w:700, c:'#fff', max:colW}); yc += 46;
+      D.phones.forEach(ph => {text(ctx, ph, cx, yc, {s:24, w:700, c:'#fff'}); links.push({pg, x:cx, y:yc - 30, w:320, h:40, url:'tel:' + ph.replace(/\s/g, '')}); yc += 40});
+      text(ctx, D.web, cx, yc, {s:22, w:700, c:C.brass2}); links.push({pg, x:cx, y:yc - 28, w:400, h:38, url:'https://' + D.web}); yc += 44;
+      if (D.wa) {button(ctx, links, pg, TL('Ask on WhatsApp'), cx, yc - 10, 'https://wa.me/' + D.wa, {bg:C.wa, c:'#fff'}); yc += 82}
+      wrap(ctx, D.office[l], cx, yc, colW, 28, {s:17, w:500, c:'#8fa9a6', lines:5});
+    }
     if (FX) wrap(ctx, FX.note, M, HH - 228, W - 2 * M, 25, {s:17, w:500, c:'#a9c0bd', lines:2, raw:1});
-    text(ctx, TL('Building in Northern Cyprus since 2003'), W / 2, HH - 150, {a:'center', s:20, w:600, c:'#a9c0bd'});
-    const lw = 46 * (im['logo-w'] ? im['logo-w'].width / im['logo-w'].height : 8.86); logo(ctx, W / 2 - lw / 2, HH - 120, 46);
+    if (wl) logo(ctx, M, HH - 150, 46);
+    else text(ctx, TL('Building in Northern Cyprus since 2003'), W / 2, HH - 150, {a:'center', s:20, w:600, c:'#a9c0bd'});
+    const lw = 46 * (im['logo-w'] ? im['logo-w'].width / im['logo-w'].height : 8.86); if (!wl) logo(ctx, W / 2 - lw / 2, HH - 120, 46);
   }
 
   out.forEach((cv, i) => {if (i === 0 || i === out.length - 1) return; const ctx = cv.getContext('2d'); text(ctx, (i + 1) + ' / ' + out.length, W - M, HH - 30, {a:'right', s:15, w:700, c:C.mute}); const fw = text(ctx, TL('Commercial offer') + ' · ' + dateS + (OFFER.client ? ' · ' + OFFER.client : ''), M, HH - 30, {s:15, w:500, c:C.mute, max:800}); if (FX) text(ctx, '· ' + FX.rate, M + fw + 6, HH - 30, {s:15, w:500, c:C.mute, raw:1})});
@@ -279,22 +299,20 @@ async function pages(OFFER, AGENT, H){
 }
 
 /* PDF writer: one JPEG per page + link annotations */
-function b64bytes(d){const s = atob(d.split(',')[1]); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a}
-function pdf(canvases, links = []){
+function pdf(jpgs, links = []){
   const PW = 595.28, PH = 841.89, enc = new TextEncoder(), parts = [], offs = []; let len = 0;
   const push = x => {const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length};
   const esc = s => s.replace(/[\\()]/g, m => '\\' + m).replace(/[^\x20-\x7e]/g, c => encodeURIComponent(c));
   push('%PDF-1.4\n'); push(new Uint8Array([37, 226, 227, 207, 211, 10]));
   let id = 3; const pageIds = [], objs = [];
-  canvases.forEach((cv, i) => {const pid = id++, iid = id++, cid = id++; pageIds.push(pid); objs.push({pid, iid, cid, cv, lk:links.filter(x => x.pg === i).map(x => ({x, aid:id++}))})});
+  jpgs.forEach((jpg, i) => {const pid = id++, iid = id++, cid = id++; pageIds.push(pid); objs.push({pid, iid, cid, jpg, lk:links.filter(x => x.pg === i).map(x => ({x, aid:id++}))})});
   const obj = (num, body) => {offs[num] = len; push(num + ' 0 obj\n'); body(); push('\nendobj\n')};
   obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
-  obj(2, () => push('<< /Type /Pages /Kids [' + pageIds.map(x => x + ' 0 R').join(' ') + '] /Count ' + canvases.length + ' >>'));
+  obj(2, () => push('<< /Type /Pages /Kids [' + pageIds.map(x => x + ' 0 R').join(' ') + '] /Count ' + jpgs.length + ' >>'));
   const sx = PW / W, sy = PH / HH;
-  objs.forEach(({pid, iid, cid, cv, lk}) => {
+  objs.forEach(({pid, iid, cid, jpg, lk}) => {
     obj(pid, () => push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 ' + iid + ' 0 R >> >> /Contents ' + cid + ' 0 R' + (lk.length ? ' /Annots [' + lk.map(a => a.aid + ' 0 R').join(' ') + ']' : '') + ' >>'));
-    const jpg = b64bytes(cv.toDataURL('image/jpeg', .82));
-    obj(iid, () => {push('<< /Type /XObject /Subtype /Image /Width ' + cv.width + ' /Height ' + cv.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n'); push(jpg); push('\nendstream')});
+    obj(iid, () => {push('<< /Type /XObject /Subtype /Image /Width ' + W + ' /Height ' + HH + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n'); push(jpg); push('\nendstream')});
     const cs = 'q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q';
     obj(cid, () => push('<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream'));
     lk.forEach(({x, aid}) => {const r = [x.x * sx, PH - (x.y + x.h) * sy, (x.x + x.w) * sx, PH - x.y * sy].map(v => v.toFixed(2)).join(' '); obj(aid, () => push('<< /Type /Annot /Subtype /Link /Rect [' + r + '] /Border [0 0 0] /A << /S /URI /URI (' + esc(x.url) + ') >> >>'))});
@@ -304,5 +322,15 @@ function pdf(canvases, links = []){
   push(xr + 'trailer\n<< /Size ' + id + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF');
   return new Blob(parts, {type:'application/pdf'});
 }
-window.PDFK = {pages, pdf};
+const jpeg = (cv, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('canvas')), 'image/jpeg', q));
+/* tw: width of the small pages for the panel */
+async function make(OFFER, ME, H, tw = 480){
+  const r = await pages(OFFER, ME, H), jpgs = [], thumbs = [];
+  for (const cv of r.canvases) {
+    const m = document.createElement('canvas'); m.width = tw; m.height = Math.round(tw * HH / W); const x = m.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, m.width, m.height);
+    thumbs.push(await jpeg(m, .82)); jpgs.push(await jpeg(cv, .84)); cv.width = cv.height = m.width = m.height = 0;
+  }
+  return {blob:pdf(await Promise.all(jpgs.map(async b => new Uint8Array(await b.arrayBuffer()))), r.links), pages:jpgs, thumbs};
+}
+window.PDFK = {make};
 }

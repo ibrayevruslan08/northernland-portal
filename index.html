@@ -7,27 +7,34 @@
 <meta name="claude:search" content="A sales portal for real-estate agents selling NorthernLAND projects in Northern Cyprus. Agents browse available apartments and villas from the live price list, compare the developer's campaigns with a payment calculator, and build a branded PDF commercial offer to send to a client on WhatsApp. Deep teal and brass design with large renders.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261223fx">
+<link rel="stylesheet" href="kp.css?v=20261226kp">
+<link rel="stylesheet" href="style.css?v=20261226kp">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<div id="app">
 <header class="bar">
   <a class="logo" href="#" aria-label="NorthernLAND"><img src="img/nl-logo-white.png" alt="NorthernLAND"></a>
-  <nav class="top"><a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span data-t="Projects">Projects</span></a><a href="#find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span data-t="Find a unit">Find a unit</span></a><a href="#offers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span data-t="Offers">Offers</span></a><a href="#kp" class="kpl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg><span data-t="Offer builder">Offer builder</span><b id="kpn" hidden>0</b></a></nav>
+  <nav class="top"><a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span data-t="Projects">Projects</span></a><a href="#find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span data-t="Find a unit">Find a unit</span></a><a href="#offers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span data-t="Offers">Offers</span></a><a href="#kp" class="kpl" data-act="kp-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg><span data-t="Offer builder">Offer builder</span><b id="kpn" hidden>0</b></a></nav>
   <div class="lang" role="group" aria-label="Language"></div>
   <div id="acct"></div>
 </header>
-<main id="view"></main>
+<div class="main"><main id="view"></main></div>
 <footer class="foot"><div class="wrap"><img src="img/nl-logo-white.png" alt="NorthernLAND"><p>NorthernLAND Construction Ltd. · www.northernland.com</p><p><a id="fwa" class="fwa" href="https://wa.me/48799494766" target="_blank" rel="noopener">+48 799 494 766</a></p><p class="muted" id="upd"></p><p class="muted small"><a href="#admin" data-t="Administrator sign-in">Administrator sign-in</a></p></div></footer>
-<dialog id="dlg"><button class="ib close" id="dlg-x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="dbody"></div></dialog>
+</div>
+<dialog id="dlg" class="dlg"><button class="ib close" data-act="dclose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="dbody"></div></dialog>
 <div id="toast" hidden role="status"></div>
 <script src="data.js"></script>
-<script src="i18n.js"></script>
-<script src="i18n2.js"></script>
-<script src="i18n3.js"></script>
-<script src="config.js"></script>
+<script src="i18n.js?v=20261226kp"></script>
+<script src="i18n2.js?v=20261226kp"></script>
+<script src="i18n3.js?v=20261226kp"></script>
+<script src="config.js?v=20261226kp"></script>
+<script src="i18n/kp.js?v=20261226kp"></script>
+<script src="i18n/dict.js?v=20261226kp"></script>
+<script src="i18n/live.js?v=20261226kp"></script>
 <script src="fx.js?v=20261223fx"></script>
-<script src="pdf.js?v=20261223fx"></script>
-<script src="app.js?v=20261223fx"></script>
+<script src="kp.js?v=20261226kp"></script>
+<script src="pdf.js?v=20261226kp"></script>
+<script src="app.js?v=20261226kp"></script>
 </body>
 </html>

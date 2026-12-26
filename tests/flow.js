@@ -9,7 +9,8 @@ const ok = (c, m) => {if (!c) {console.error('FAIL:', m); process.exitCode = 1} 
 const errs = [];
 async function page(b, w = 1280, h = 860){
   const c = await b.newContext({viewport:{width:w, height:h}, acceptDownloads:true});
-  await c.route('**/config.js', r => r.fulfill({contentType:'text/javascript', body:"window.NL_API = 'http://localhost:8790/';"}));
+  await c.route('**/config.js*', r => r.fulfill({contentType:'text/javascript', body:"window.NL_API = 'http://localhost:8790/';"}));
+  await c.route(/accounts\.google|script\.google/, r => r.abort());
   const p = await c.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.dismiss());
   return p;
 }
@@ -29,13 +30,16 @@ async function page(b, w = 1280, h = 860){
   ok(await a.locator('#acct').innerText() !== '', 'registered and signed in');
   await a.goto('http://localhost:8791/#find'); await a.waitForSelector('tr[data-u]');
   const first = await a.locator('tr[data-u]').first().getAttribute('data-u');
-  await a.locator('[data-add]').first().click();
-  await a.goto('http://localhost:8791/#kp'); await a.waitForSelector('#k-msg');
-  const msg = await a.locator('#k-msg').inputValue();
+  await a.locator('tr[data-u] [data-act=add]').first().click();
+  await a.waitForSelector('#drw.on .drw');
+  await a.fill('.drw [data-o=client]', 'Ivan Petrov');
+  await a.waitForSelector('.drw [data-act=kp-copy]:not([disabled])'); await a.waitForTimeout(3500); // the offer saves itself
+  await a.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin:'http://localhost:8791'});
+  await a.click('.drw [data-act=kp-copy]'); await a.waitForTimeout(300);
+  const msg = await a.evaluate(() => navigator.clipboard.readText());
   ok(msg.includes('Коммерческое предложение') && msg.includes('Test Agent') && msg.includes('💳'), 'WhatsApp text is formatted with agent details');
   console.log(msg);
-  await a.fill('#k-client', 'Ivan Petrov');
-  const [dl] = await Promise.all([a.waitForEvent('download'), a.click('#k-dl')]);
+  const [dl] = await Promise.all([a.waitForEvent('download'), a.click('.drw [data-act=kp-pdf]')]);
   ok(!!dl, 'PDF downloaded');
   await a.waitForTimeout(1500);
   await a.screenshot({path:OUT + '/2-kp.jpg', quality:70, fullPage:true});
