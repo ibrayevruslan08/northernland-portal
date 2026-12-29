@@ -14,6 +14,7 @@ async function page(b, w = 1280, h = 860){
   const p = await c.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.dismiss());
   return p;
 }
+const LOGIN = 'СМЕНИТЕ-ЛОГИН';
 (async () => {
   await new Promise(r => setTimeout(r, 800));
   const b = await chromium.launch();
@@ -58,7 +59,7 @@ async function page(b, w = 1280, h = 860){
   // admin
   const d = await page(b);
   await d.goto('http://localhost:8791/#admin');
-  await d.fill('[name=key]', 'wrong'); await d.click('#admf button'); await d.waitForSelector('#admf .err:not(:empty)');
+  await d.fill('[name=login]', LOGIN); await d.fill('[name=key]', 'wrong'); await d.click('#admf button'); await d.waitForSelector('#admf .err:not(:empty)');
   ok(true, 'wrong admin password rejected');
   await d.fill('[name=key]', 'СМЕНИТЕ-ПАРОЛЬ'); await d.click('#admf button'); await d.waitForSelector('.atabs');
   ok((await d.locator('tbody').innerText()).includes('qa@example.com'), 'admin sees agent with phone and email');

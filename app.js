@@ -399,7 +399,7 @@ const ERR = {
   net:'No connection to the server. Check the internet and try again.', server:'The server is temporarily unavailable. Try again in a minute.',
   exists:'This number is already registered. Press “Sign in” and enter your password.', not_found:'No agent with this number. Check the number or register.',
   password:'Wrong password. If you forgot it, write to the NorthernLAND manager: they will reset it.', blocked:'Access to the portal is suspended. Contact the administrator.',
-  phone:'Enter the full phone number with the country code.', fields:'Fill in your name and agency.', auth:'Your session has expired. Please sign in again.', admin:'Wrong administrator password.',
+  phone:'Enter the full phone number with the country code.', fields:'Fill in your name and agency.', auth:'Your session has expired. Please sign in again.', admin:'Wrong login or password.',
   google:'Google did not confirm the sign-in. Press the Google button again.', google_off:'Google sign-in is off right now. Log in with your phone number and password.', google_only:'This account has no password. Sign in with Google.'
 };
 const errText = r => t(ERR[r && r.error] || ERR.server);
@@ -568,13 +568,13 @@ function renderMe(){
 }
 
 /* ---------- admin ---------- */
-let ADM = {key:sessionStorage.getItem('nl-admin') || '', tab:'agents', data:null, q:'', p:'all', st:'all', uq:'', busy:false, err:''};
+let ADM = {login:sessionStorage.getItem('nl-admin-login') || '', key:sessionStorage.getItem('nl-admin') || '', tab:'agents', data:null, q:'', p:'all', st:'all', uq:'', busy:false, err:''};
 const STN = {a:'Free', r:'Reserved', s:'Sold'};
 async function adminLoad(){
   ADM.busy = true; ADM.err = ''; renderAdmin();
-  const r = await api('admin', {admin:ADM.key});
+  const r = await api('admin', {adminLogin:ADM.login, admin:ADM.key});
   ADM.busy = false;
-  if (r && r.ok) {ADM.data = r; applyStatus(r.units); sessionStorage.setItem('nl-admin', ADM.key)}
+  if (r && r.ok) {ADM.data = r; applyStatus(r.units); sessionStorage.setItem('nl-admin-login', ADM.login); sessionStorage.setItem('nl-admin', ADM.key)}
   else {ADM.err = errText(r); if (r && r.error === 'admin') {ADM.key = ''; sessionStorage.removeItem('nl-admin')}}
   if (location.hash === '#admin') renderAdmin();
 }
@@ -582,8 +582,8 @@ const tsv = rows => rows.map(r => r.map(c => String(c ?? '').replace(/[\t\n]+/g,
 function renderAdmin(){
   if (!ADM.data) {
     if (ADM.key && !ADM.busy && !ADM.err && API) {adminLoad(); return}
-    view.innerHTML = '<section class="band ivory top"><div class="wrap"><form class="authf adml" id="admf"><p class="kick">NorthernLAND · ' + t('Agent portal') + '</p><h2>' + t('Administrator sign-in') + '</h2><label>' + t('Manager password') + '<input name="key" type="password" autocomplete="current-password" required value="' + esc(ADM.key) + '"></label><p class="err" role="alert">' + esc(ADM.err) + '</p><button class="btn gold wide"' + (ADM.busy ? ' disabled' : '') + '>' + t(ADM.busy ? 'Checking…' : 'Sign in') + '</button></form></div></section>';
-    $('#admf').onsubmit = e => {e.preventDefault(); ADM.key = new FormData(e.target).get('key'); adminLoad()};
+    view.innerHTML = '<section class="band ivory top"><div class="wrap"><form class="authf adml" id="admf"><p class="kick">NorthernLAND · ' + t('Agent portal') + '</p><h2>' + t('Administrator sign-in') + '</h2><label>' + t('Login') + '<input name="login" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required value="' + esc(ADM.login) + '"></label><label>' + t('Password') + '<input name="key" type="password" autocomplete="current-password" required value="' + esc(ADM.key) + '"></label><p class="err" role="alert">' + esc(ADM.err) + '</p><button class="btn gold wide"' + (ADM.busy ? ' disabled' : '') + '>' + t(ADM.busy ? 'Checking…' : 'Sign in') + '</button></form></div></section>';
+    $('#admf').onsubmit = e => {e.preventDefault(); const f = new FormData(e.target); ADM.login = String(f.get('login')).trim(); ADM.key = f.get('key'); adminLoad()};
     return;
   }
   const d = ADM.data, ag = d.agents || [], of = d.offers || [], wk = Date.now() - 7 * 864e5, q = ADM.q.toLowerCase();
@@ -621,7 +621,7 @@ function renderAdmin(){
     '<p class="seg atabs">' + tabs.map(([k, n]) => '<button data-tab="' + k + '" aria-pressed="' + (ADM.tab === k) + '">' + t(n) + '</button>').join('') + '</p>' + body + '</div></section>';
   $$('[data-tab]').forEach(b => b.onclick = () => {ADM.tab = b.dataset.tab; ADM.q = ''; renderAdmin()});
   $('#arel').onclick = adminLoad;
-  $('#aout').onclick = () => {ADM = {...ADM, key:'', data:null, err:''}; sessionStorage.removeItem('nl-admin'); renderAdmin()};
+  $('#aout').onclick = () => {ADM = {...ADM, login:'', key:'', data:null, err:''}; sessionStorage.removeItem('nl-admin-login'); sessionStorage.removeItem('nl-admin'); renderAdmin()};
   const aq = $('#aq'); if (aq) aq.oninput = () => {ADM.q = aq.value; clearTimeout(aq._t); aq._t = setTimeout(() => {renderAdmin(); const n = $('#aq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length)}, 300)};
   const auq = $('#auq'); if (auq) auq.oninput = () => {ADM.uq = auq.value; clearTimeout(auq._t); auq._t = setTimeout(() => {renderAdmin(); const n = $('#auq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length)}, 300)};
   [['#ap', 'p'], ['#ast', 'st']].forEach(([s, k]) => {const e = $(s); if (e) e.onchange = () => {ADM[k] = e.value; renderAdmin()}});
@@ -631,7 +631,7 @@ function renderAdmin(){
   $$('[data-key]').forEach(b => b.onclick = async () => {
     const k = b.dataset.key, v = b.dataset.v; if ((STATUS[k] || 'a') === v) return;
     $$('[data-key="' + k + '"]').forEach(x => x.disabled = true);
-    const r = await api('setStatus', {admin:ADM.key, key:k, status:v});
+    const r = await api('setStatus', {adminLogin:ADM.login, admin:ADM.key, key:k, status:v});
     if (r && r.ok) {applyStatus(r.units); toast(k + ': ' + t(STN[v]))} else toast(errText(r));
     const y = scrollY; renderAdmin(); scrollTo(0, y);
   });
@@ -641,13 +641,13 @@ function renderAdmin(){
     showDlg('<form class="authf" id="resetf"><h2>' + t('New password') + '</h2><p><b>' + esc(a.fn + ' ' + a.ln) + '</b>, ' + esc(a.phone) + '</p><p class="muted small">' + t('Send the agent the new password: they sign in with it from any device.') + '</p><label>' + t('New password') + ' (' + t('at least 6 characters') + ')<input name="np" minlength="6" required value="' + Math.random().toString(36).slice(2, 10) + '"></label><p class="err" id="reseterr" role="alert"></p><button class="btn gold wide">' + t('Save password') + '</button></form>');
     $('#resetf').onsubmit = async e => {
       e.preventDefault(); const np = new FormData(e.target).get('np').trim(); if (np.length < 6) return $('#reseterr').textContent = t('The password needs at least 6 characters.');
-      const r = await api('resetPassword', {admin:ADM.key, id:a.id, hash:await sha(phoneKey(a.phone) + ':' + np)});
+      const r = await api('resetPassword', {adminLogin:ADM.login, admin:ADM.key, id:a.id, hash:await sha(phoneKey(a.phone) + ':' + np)});
       if (!r || !r.ok) return $('#reseterr').textContent = errText(r);
       $('.dbody', dlg).innerHTML = '<h2>' + t('Password changed') + '</h2><p>' + esc(a.fn + ' ' + a.ln) + ': <b class="pw">' + esc(np) + '</b></p><p><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/' + String(a.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(t('Your new password for the NorthernLAND agent portal: {p}', {p:np}) + '\n' + location.href.split('#')[0]) + '">' + ic('wa') + ' ' + t('Send on WhatsApp') + '</a></p>';
     };
   });
-  $$('[data-ab]').forEach(b => b.onclick = async () => {const r = await api('block', {admin:ADM.key, id:b.dataset.ab, blocked:b.dataset.b === '1'}); toast(r && r.ok ? t(b.dataset.b === '1' ? 'Agent blocked' : 'Agent unblocked') : errText(r)); adminLoad()});
-  $$('[data-ad]').forEach(b => b.onclick = async () => {if (!b.classList.contains('sure')) {b.classList.add('sure'); b.textContent = t('Delete?'); return} const r = await api('deleteAgent', {admin:ADM.key, id:b.dataset.ad}); toast(r && r.ok ? t('Agent deleted') : errText(r)); adminLoad()});
+  $$('[data-ab]').forEach(b => b.onclick = async () => {const r = await api('block', {adminLogin:ADM.login, admin:ADM.key, id:b.dataset.ab, blocked:b.dataset.b === '1'}); toast(r && r.ok ? t(b.dataset.b === '1' ? 'Agent blocked' : 'Agent unblocked') : errText(r)); adminLoad()});
+  $$('[data-ad]').forEach(b => b.onclick = async () => {if (!b.classList.contains('sure')) {b.classList.add('sure'); b.textContent = t('Delete?'); return} const r = await api('deleteAgent', {adminLogin:ADM.login, admin:ADM.key, id:b.dataset.ad}); toast(r && r.ok ? t('Agent deleted') : errText(r)); adminLoad()});
 }
 
 /* ---------- events ---------- */
